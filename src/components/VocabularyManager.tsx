@@ -200,7 +200,10 @@ export default function VocabularyManager({ topics, lessons, onDataChange }: Voc
           showToast(errData.error, 'error');
           return;
         }
-        if (!res.ok) throw new Error('Thêm từ vựng thất bại');
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || 'Thêm từ vựng thất bại');
+        }
         showToast('Đã thêm từ vựng mới!', 'success');
         setDuplicateMatches([]);
         setDuplicateError(null);

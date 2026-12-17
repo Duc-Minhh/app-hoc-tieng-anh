@@ -152,8 +152,12 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json(newVocab, { status: 201 });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Lỗi thêm từ vựng:', error);
-    return NextResponse.json({ error: 'Không thể thêm từ vựng' }, { status: 500 });
+    const code = error?.code ? ` [${error.code}]` : '';
+    return NextResponse.json(
+      { error: `Không thể thêm từ vựng${code}` },
+      { status: 500 }
+    );
   }
 }
