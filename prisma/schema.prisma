@@ -1,0 +1,180 @@
+// Prisma Schema for English Master – Học Tiếng Anh
+// Configured for PostgreSQL (Vercel + Neon / Supabase). For local SQLite, see schema.sqlite.prisma.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model UserSetting {
+  id                  String   @id @default("default-user")
+  name                String   @default("Người học tiếng Anh")
+  targetWordsPerDay   Int      @default(10)
+  targetReviewPerDay  Int      @default(15)
+  theme               String   @default("light") // light, dark, navy
+  streakCount         Int      @default(1)
+  lastActiveDate      String?  // Format: YYYY-MM-DD
+  geminiApiKey        String?  // Google Gemini API Key for AI quiz generation
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model StudyLog {
+  id               String   @id @default(cuid())
+  date             String   @unique // Format: YYYY-MM-DD
+  wordsLearned     Int      @default(0)
+  grammarLearned   Int      @default(0)
+  reviewsCompleted Int      @default(0)
+  quizzesCompleted Int      @default(0)
+  streakMaintained Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Textbook {
+  id          String    @id @default(cuid())
+  title       String
+  level       String    @default("Sơ cấp (A2)") // Cơ bản (A1), Sơ cấp (A2), Trung cấp (B1), Trung cấp cao (B2), Nâng cao (C1-C2), IELTS / TOEIC
+  description String?
+  color       String    @default("from-blue-600 to-indigo-700")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  chapters    Chapter[]
+  lessons     Lesson[]
+}
+
+model Chapter {
+  id          String     @id @default(cuid())
+  title       String
+  order       Int        @default(1)
+  textbookId  String
+  textbook    Textbook   @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  lessons     Lesson[]
+}
+
+model Lesson {
+  id           String       @id @default(cuid())
+  title        String
+  order        Int          @default(1)
+  textbookId   String?
+  textbook     Textbook?    @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+  chapterId    String?
+  chapter      Chapter?     @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  vocabularies Vocabulary[]
+  grammars     Grammar[]
+}
+
+model Topic {
+  id           String       @id @default(cuid())
+  name         String       @unique
+  icon         String       @default("BookOpen")
+  description  String?
+  color        String       @default("bg-blue-50 text-blue-700 border-blue-200")
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  vocabularies Vocabulary[]
+  grammars     Grammar[]
+}
+
+model Vocabulary {
+  id                String          @id @default(cuid())
+  english           String
+  phonetic          String?         // Phiên âm IPA (ví dụ: /ˈæp.əl/)
+  vietnamese        String
+  partOfSpeech      String          @default("Danh từ") // Danh từ, Động từ, Tính từ, Trạng từ, Đại từ, Giới từ, Liên từ, Thán từ, Cụm động từ, Cụm từ / Thành ngữ, Khác
+  exampleEnglish    String?
+  exampleVietnamese String?
+  notes             String?
+  status            String          @default("NOT_LEARNED") // NOT_LEARNED, LEARNING, MASTERED
+  isFavorite        Boolean         @default(false)
+  isDifficult       Boolean         @default(false)
+
+  // Spaced Repetition (SRS)
+  srsStep           Int             @default(0) // 0: new, 1: 1d, 2: 3d, 3: 7d, 4: 14d, 5: 30d
+  srsEaseFactor     Float           @default(2.5)
+  srsInterval       Int             @default(0) // Days
+  nextReviewDate    DateTime?
+  lastReviewedAt    DateTime?
+  reviewCount       Int             @default(0)
+  incorrectCount    Int             @default(0)
+
+  // Relations
+  topicId           String?
+  topic             Topic?          @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  lessonId          String?
+  lesson            Lesson?         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  reviewHistories   ReviewHistory[]
+  favorites         Favorite[]
+
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+}
+
+model Grammar {
+  id                String       @id @default(cuid())
+  structure         String       // Cấu trúc ví dụ: S + have/has + V3/ed
+  meaning           String       // Ý nghĩa tiếng Việt
+  usage             String       // Cách sử dụng
+  formation         String       // Công thức cấu tạo (Khẳng định / Phủ định / Nghi vấn)
+  exceptions        String?      // Dấu hiệu nhận biết, điều kiện và trường hợp đặc biệt
+  exampleEnglish    String       // Ví dụ tiếng Anh
+  exampleVietnamese String       // Dịch nghĩa tiếng Việt
+  similarGrammar    String?      // Cấu trúc tương tự hoặc dễ nhầm lẫn
+  notes             String?
+  status            String       @default("NOT_LEARNED") // NOT_LEARNED, LEARNING, MASTERED
+  isFavorite        Boolean      @default(false)
+
+  // Relations
+  topicId           String?
+  topic             Topic?       @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  lessonId          String?
+  lesson            Lesson?      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  favorites         Favorite[]
+
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+}
+
+model ReviewHistory {
+  id           String      @id @default(cuid())
+  vocabularyId String
+  vocabulary   Vocabulary  @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+  rating       String      // AGAIN, HARD, GOOD, EASY
+  interval     Int         // Interval days applied
+  reviewedAt   DateTime    @default(now())
+}
+
+model QuizHistory {
+  id             String    @id @default(cuid())
+  quizType       String    // vocab, grammar, all, etc.
+  title          String
+  score          Int       // percentage e.g. 80
+  totalQuestions Int
+  correctCount   Int
+  wrongCount     Int
+  details        String?   // JSON representation of test items & user answers
+  completedAt    DateTime  @default(now())
+}
+
+model Favorite {
+  id           String      @id @default(cuid())
+  type         String      // VOCABULARY or GRAMMAR
+  targetId     String      // vocabularyId or grammarId
+  vocabularyId String?
+  vocabulary   Vocabulary? @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+  grammarId    String?
+  grammar      Grammar?    @relation(fields: [grammarId], references: [id], onDelete: Cascade)
+  createdAt    DateTime    @default(now())
+
+  @@unique([type, targetId])
+}
